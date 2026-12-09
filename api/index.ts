@@ -91,7 +91,7 @@ async function askGemini(question: string, history: HistoryTurn[]): Promise<stri
         maxOutputTokens: 400,
         temperature: 0.7,
         // Desliga o "thinking" do 2.5 Flash para minimizar latência em voz.
-        thinkingConfig: { thinkingBudget: 0 },
+        
         abortSignal: controller.signal,
       },
     });
