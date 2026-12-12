@@ -1,92 +1,39 @@
-# Alexo — Alexa × Gemini 2.5 Flash (Vercel Serverless)
+# Alexa Theodoro's
 
-Skill personalizada da Alexa que funciona como interface de voz **conversacional e contínua**
-conectada ao Google Gemini. Webhook HTTPS hospedado na Vercel (Node.js + TypeScript).
+Skill pessoal de inteligência artificial para a Alexa (Amazon Echo Dot), que responde perguntas em linguagem natural usando o Google Gemini, sem precisar de assinatura Prime nem de API paga.
 
-```mermaid
-sequenceDiagram
-    participant U as Usuário
-    participant A as Alexa (ASK)
-    participant V as Vercel /api
-    participant G as Gemini 2.5 Flash
-    U->>A: "Alexa, abrir assistente alexo"
-    A->>V: LaunchRequest
-    V-->>A: "Oi, aqui é o Alexo..." (shouldEndSession=false)
-    U->>A: "Alexo, por que o céu é azul?"
-    A->>V: CustomTriggerIntent {query}
-    V->>V: verifica assinatura + timestamp
-    V->>G: generateContent(histórico + pergunta)
-    G-->>V: texto
-    V-->>A: SSML + reprompt (sessão aberta)
-    U->>A: "e à noite?" (sem prefixo)
-    A->>V: CatchAllIntent {texto}
-    U->>A: "tchau"
-    A->>V: ExitIntent → shouldEndSession=true
-```
+## O que é
 
-## Estrutura
+De fábrica, a Alexa responde bem a comandos simples (tocar música, previsão do tempo, timer), mas trava em perguntas abertas. Este projeto dá a ela um "cérebro" próprio: uma skill hospedada na nuvem que recebe a pergunta, consulta o Gemini e devolve a resposta pela voz da Alexa, em português.
 
-| Arquivo | Função |
-|---|---|
-| [`package.json`](package.json) | Versões fixas de `ask-sdk-core`, `ask-sdk-express-adapter` (verificação de assinatura) e `@google/genai` |
-| [`vercel.json`](vercel.json) | Rotas `/`, `/alexa` → `/api`; `maxDuration` 10s |
-| [`tsconfig.json`](tsconfig.json) | Typecheck estrito (a Vercel compila o TS no build) |
-| [`api/index.ts`](api/index.ts) | Handler: verificação, roteamento de intents, chamada ao Gemini, memória de sessão |
-| [`skill-package/interactionModels/custom/pt-BR.json`](skill-package/interactionModels/custom/pt-BR.json) | Modelo de interação (colar no JSON Editor do Developer Console) |
-| [`scripts/local-test.mts`](scripts/local-test.mts) | Simula uma requisição da Alexa localmente |
+Ativação por voz: **"Alexa, ativar Theodoro"** dispara a rotina **"abrir modo inteligente"**, que entra no modo de conversa com a IA.
 
-## Deploy
+## Como funciona
 
-1. **GitHub**: crie o repositório e faça `git push`.
-2. **Vercel**: *Add New → Project → Import* o repositório (framework: *Other*). Cada push na `main` gera deploy automático.
-3. **Variáveis de ambiente** (Vercel → Settings → Environment Variables):
-   - `GEMINI_API_KEY` — chave do [Google AI Studio](https://aistudio.google.com/apikey) (obrigatória)
-   - `ALEXA_SKILL_ID` — `amzn1.ask.skill.…` (recomendado; preencha após criar a skill)
-4. Teste: `GET https://<seu-projeto>.vercel.app/api` → `{"status":"ok",...}`.
+1. Falo com o Echo Dot (5ª geração).
+2. A Alexa envia o texto da pergunta para a skill.
+3. A skill (código hospedado na Vercel, na camada gratuita) encaminha a pergunta ao Google Gemini.
+4. A resposta volta e a Alexa fala em português.
 
-## Configuração no Alexa Developer Console
+## Objetivo
 
-1. *Create Skill* → nome "Alexo", idioma **Portuguese (BR)**, modelo **Custom**, hospedagem **Provision your own**.
-2. *Interaction Model → JSON Editor*: cole o conteúdo de `pt-BR.json` → *Save* → *Build*.
-3. *Endpoint* → **HTTPS** → `https://<seu-projeto>.vercel.app/api` →
-   certificado: *"My development endpoint is a sub-domain of a domain that has a wildcard certificate from a certificate authority"*.
-4. *Test* → habilite "Development" e fale/digite: `abrir assistente alexo`.
+Transformar a Alexa num assistente pessoal útil para o dia a dia, com foco em:
 
-## Teste local
+- Notícias do dia (tecnologia, cibersegurança, mercado e investimentos)
+- Futebol (Corinthians)
+- Perguntas gerais respondidas por IA
 
-```bash
-npm install
-npm run typecheck
-GEMINI_API_KEY=xxx npm run test:local -- "qual a capital da austrália"
-npm run test:local -- tchau
-```
+## Stack
 
-## Como o "gatilho Alexo" funciona (e seus limites reais)
+- Node.js / TypeScript
+- Alexa Skills Kit (ASK)
+- Google Gemini (camada gratuita)
+- Hospedagem na Vercel
 
-> [!IMPORTANT]
-> A Alexa **não permite** que skills de terceiros registrem uma palavra de ativação própria.
-> O hardware só acorda com as wake words oficiais (Alexa, Echo, Amazon, Computador…).
-> Portanto "Alexo" funciona **dentro de uma sessão aberta** da skill, não como substituto de "Alexa" no estado ocioso.
+## Status
 
-Na prática:
+Em desenvolvimento. A skill já responde no simulador da Amazon e pela rotina de voz. Próximos passos: permitir perguntas em sequência (continuar a conversa a partir da resposta anterior) e trazer um resumo das notícias do dia.
 
-- **Entrar**: `"Alexa, abrir assistente alexo"` ou, de uma vez, `"Alexa, pede pro assistente alexo me dizer por que o céu é azul"`.
-  Dica: crie uma **Rotina** no app Alexa (frase personalizada, ex.: *"Alexa, Alexo"*) com ação *Skills → assistente alexo* para encurtar a abertura.
-- **Durante a sessão**: `"Alexo, …"` é capturado pela `CustomTriggerIntent` (`AMAZON.SearchQuery`, que exige uma frase-portadora como "alexo") e
-  frases sem prefixo caem na `CatchAllIntent` (slot customizado `CatchAllType`). O prefixo "Alexo" é removido antes de ir ao Gemini.
-- **`AMAZON.FreeForm` não existe** como tipo público; o padrão usado aqui (SearchQuery + slot customizado com amostras variadas) é o substituto suportado.
-- **Sessão contínua**: toda resposta usa `shouldEndSession: false` + reprompt. A Alexa ainda fecha a sessão
-  se o usuário ficar ~8s em silêncio após o reprompt — isso não é configurável.
-- **Encerramento**: `AMAZON.StopIntent`, `AMAZON.CancelIntent`, `ExitIntent` ("tchau", "sair", "parar"…) e um filtro regex no texto capturado.
+## Créditos
 
-## Latência
-
-A Alexa aguarda no máximo ~8s pela resposta. Por isso: `thinkingBudget: 0` (desliga o raciocínio do 2.5 Flash),
-`maxOutputTokens: 400`, timeout de 6s via `AbortController` (com mensagem amigável), resposta progressiva ("Hum.")
-enviada em paralelo e histórico curto (6 turnos) nos atributos de sessão.
-
-## Segurança
-
-- Todas as requisições passam por `SkillRequestSignatureVerifier` + `TimestampVerifier` (exigência da Amazon para endpoints fora do Lambda).
-- `SKIP_ALEXA_VERIFICATION=true` existe **apenas** para testes locais — nunca configure na Vercel.
-- `ALEXA_SKILL_ID` impede que outras skills usem seu endpoint (e sua cota do Gemini).
+Projeto baseado no repositório original [gemini-alexa](https://github.com/Dleffe/gemini-alexa), adaptado para uso pessoal.
