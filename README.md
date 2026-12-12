@@ -20,7 +20,6 @@ Ativação por voz: **"Alexa, ativar Theodoro"** dispara a rotina **"abrir modo 
 Transformar a Alexa num assistente pessoal útil para o dia a dia, com foco em:
 
 - Notícias do dia (tecnologia, cibersegurança, mercado e investimentos)
-- Futebol (Corinthians)
 - Perguntas gerais respondidas por IA
 
 ## Stack
